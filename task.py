@@ -1,7 +1,73 @@
+from abc import ABC, abstractmethod
 from functools import wraps
 from collections import UserDict
 from datetime import datetime, timedelta
 import pickle
+
+class UserView(ABC):
+    @abstractmethod
+    def display_message(self, message: str) -> None:
+        pass
+
+    @abstractmethod
+    def display_contact(self, record) -> None:
+        pass
+
+    @abstractmethod
+    def display_all_contacts(self, contacts) -> None:
+        pass
+
+    @abstractmethod
+    def display_help(self) -> None:
+        pass
+
+    @abstractmethod
+    def display_birthday(self, upcoming_birthdays: list) -> None:
+        pass
+
+class ConsoleView(UserView):
+    def display_message(self, message: str) -> None:
+        print(message)
+
+    def display_contact(self, record) -> None:
+        if record:
+            print(f"Contact: {record}")
+        else:
+            print("Contact not found.")
+
+    def display_all_contacts(self, contacts) -> None:
+        if not contacts:
+            print("Your contact list is empty.")
+            return
+        print("\nAll contacts:")
+        for name, record in contacts.data.items():
+            print(f"{name}: {record}")
+        print("==============================================\n")
+
+    def display_birthday(self, upcoming_birthdays: list) -> None:
+        if not upcoming_birthdays:
+            print("No upcoming birthdays.")
+            return
+        print("\nUpcoming birthdays:")
+        for bd in upcoming_birthdays:
+            print(f"{bd['name']}: {bd['birthday']}")
+        print("==============================================\n")
+
+    def display_help(self) -> None:
+        help_text = (
+            "\n---Available commands:---\n"
+            "- add_contact <name> <phone>: Add a new contact with a phone number\n"
+            "- edit_contact <name> <old_phone> <new_phone>: Edit an existing contact's phone number\n"
+            "- delete_contact <name>: Delete a contact\n"
+            "- find_contact <name>: Find a contact by name\n"
+            "- show_all_contacts: Show all contacts\n"
+            "- add_birthday <name> <birthday>: Add a birthday to a contact\n"
+            "- show_birthday: Show upcoming birthdays\n"
+            "- help: Show this help message\n"
+            "- exit: Exit the program\n"
+            "==============================================\n"
+        )
+        print(help_text)
 
 class Field:
     def __init__(self, value):
@@ -63,7 +129,7 @@ class Record:
     def __str__(self):
         # return f"Contact name: {self.name.value}, phones: {'; '.join(p.value for p in self.phones)}"
         phone_str = '; '.join(p.value for p in self.phones) if self.phones else " no phone"
-        bday_str = f", brithday: {self.birthday.value}" if self.birthday else ""
+        bday_str = f", birthday: {self.birthday.value}" if self.birthday else ""
         return f"Contact name: {self.name.value}, phone: {phone_str}{bday_str}"
 
 class AddressBook(UserDict):
@@ -155,14 +221,6 @@ def find_phone(args, book: AddressBook):
     record = book.find(name_to_find)
     return record
 
-# def show_all(contacts):
-    # if not contacts:
-    #     return "Your contact list is empty."
-    
-    # result = []
-    # for name, phone in contacts.items():
-    #     result.append(f"{name}: {phone}")
-    # return "\n".join(result)
 @input_error
 def add_birthday(args, book: AddressBook):
     name, date = args
@@ -182,7 +240,7 @@ def show_birthday(args, book: AddressBook):
 def birthdays(book: AddressBook):
     birthday_days = book.get_upcoming_birthdays()
     if not birthday_days:
-        return "nothin"
+        return "No upcoming birthdays."
     return "\n".join([f"{bd['name']}: {bd['birthday']}" for bd in birthday_days])
 
 def save_data(book, filename="addressbook.pkl"):
@@ -199,35 +257,44 @@ def load_data(filename="addressbook.pkl"):
 def main():
     # contacts = AddressBook()
     contacts = load_data()
-    print("Welcome to the assistant bot!")
+
+    view: UserView = ConsoleView()
+    view.display_message("Welcome to the assistant bot!")
+    # print("Welcome to the assistant bot!")
     while True:
         user_input = input("Enter a command: ")
         command, args = parse_input(user_input)
 
         if command in ["close", "exit"]:
             save_data(contacts)
-            print("Good bye!")
+            view.display_message("Good bye!")
             break
 
         elif command == "hello":
-            print("How can I help you?")
+            view.display_message("How can I help you?")
+        elif command == "help":
+            view.display_help()
         elif command == "add":
-            print(add_contact(args, contacts))
+            view.display_message(add_contact(args, contacts))
         elif command == "change":
-            print(change_contact(args, contacts))
+            view.display_message(change_contact(args, contacts))
         elif command == "phone":
-            print(find_phone(args, contacts))
+            if args:
+                record = find_phone(args, contacts)
+                view.display_contact(record)
+            else:
+                view.display_message("Error: Please provide a name to find the contact.")
         elif command == "all":
             # print(show_all(contacts))
-            print(contacts)
+            view.display_all_contacts(contacts)
         elif command == "add-birthday":
-            print(add_birthday(args, contacts))
+            view.display_message(add_birthday(args, contacts))
         elif command == "show-birthday":
-            print(show_birthday(args, contacts))
+            view.display_message(show_birthday(args, contacts))
         elif command == "birthdays":
-            print(birthdays(contacts))
+            view.display_birthday(birthdays(contacts))
         else:
-            print("Invalid command.")
+            view.display_message("Invalid command.")
 
 if __name__ == "__main__":
     main()

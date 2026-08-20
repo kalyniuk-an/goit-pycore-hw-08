@@ -1,0 +1,12 @@
+# Virtual environment folder
+.venv/
+venv/
+ENV/
+
+# Python cache & artifacts
+__pycache__/
+*.pyc
+*.pyo
+
+# Data storage (файли збереження вашого персонального помічника)
+#*.pkl
